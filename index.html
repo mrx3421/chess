@@ -51,6 +51,7 @@ button{box-shadow:0 2px 0 var(--line)}
 <div id="view"></div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script src="./academy.js"></script>
 <script>
 const BOARDS=[["چوبی",0,"#f0d9b5","#b58863"],["اقیانوس",20,"#dee3e6","#6f93ad"],["یخی",25,"#eef8ff","#8fc1e3"],["گل‌رز",30,"#fde4ec","#d6819c"],["بنفش",35,"#e9e1f5","#8a6cb5"],["شنی",40,"#fbefcf","#cfa55b"],["مرمر",50,"#e8e8e8","#8b8f94"],["آتشین",60,"#ffe0c2","#c4512d"],["شب",75,"#8a94a8","#444c5e"]];
 const SETS=[["کلاسیک",0,"#fff","#333","#111"],["عاج",20,"#fff3d6","#5a3420","#2b1708"],["سرخ و آبی",30,"#ff6b6b","#2f5fd0","#101030"],["طلا و نقره",40,"#ffd23f","#aeb7c2","#4a3600"],["جنگل",45,"#c7f0a8","#1f6b45","#0b2a1a"],["نئون",60,"#39f6ff","#ff3fd0","#12002b"],["یاقوت",70,"#ffd0dc","#9b1035","#3d0010"],["سلطنتی",90,"#ffe680","#4b2491","#1a0840"]];
@@ -215,4 +216,88 @@ function say(botHit){
   t.hidden=false;t.onclick=()=>t.hidden=true;
   clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,4500);
 }
-const ADVICE=["برد واقعی را پادشاهانی کردند که به نیکی یاد شدند.|پیروزی با فروتنی، دو بار پیروزی است.|به حریف شکست‌خورده احترام بگذار؛ او به تو فرصت درخشیدن داد.|تاج امروز، ضمانت فردا نیست.|قدرت بی‌انصاف دوام ندارد.|بزرگی پادشاه به بخشش اوست.|برنده‌ی خردمند از برد خود هم درس می‌گیرد.|غرور، اولین رخنه در دیوار قلعه است.|پیروزی‌ات را جشن بگیر، ولی تمرینت را رها نکن.|دست حریف را بفشار؛ جنگ تمام شده است.|شاهِ دانا بعد از فتح، به فکر مردمش است.|امروز بردی؛ فردا از خودت بهتر باش.|هر پیروزی، مسئولیت تازه‌ای می‌آورد.|نام نیک از هر غنیمتی ماندگارتر است.|آن که خشمش را مهار کند، فاتح‌تر است.|قوی‌ترین فاتح کسی است که دل‌ها را به دست آورد.|موفقیت را آرام بپذیر تا شکست را هم آرام بپذیری.|صبرت نتیجه داد؛ آن را فراموش نکن.|بردی که با شرافت باشد، شیرین‌تر است.|هیچ‌کس تنها پیروز نمی‌شود؛ قدر یارانت را بدان.|امروز را جشن بگیر و فردا را بساز.|بلندی مقام را با بلندی اخلاق نگه دار.|فاتح خوب، آموزگار خوبی هم هست.|اشتباه‌های این برد را هم مرور کن.|پیروزی مقصد نیست، ایستگاهی در راه است.|شمشیر خشم را در غلاف نگه دار و مهربان باش.|کسی که فروتن بماند، دیرتر سقوط می‌کند.|از قله که نگاه می‌کنی، راه آمده را از یاد نبر.|دانایی از زور کارسازتر است؛ امروز نشانش دادی.|تخت پادشاهی بر پایه‌ی عدالت استوار می‌ماند.|برد را با لبخند نگه دار، نه با فخر.|حریف قوی‌تر پیدا کن تا رشد کنی.|کامیابی، پاداش حوصله است.|مردم فتح را فراموش می‌کنند، رفتار را نه.|پیروز باش، اما دشمن‌تراش نباش.|یک برد خوب از تمرین‌های بی‌صدا ساخته می‌شود.|به ضعیف‌تر از خودت راه را نشان بده.|آرامشت امروز بهترین سپاهت بود.|شادی‌ات را با دیگران تقسیم کن.|فاتحی که گوش می‌دهد، دوباره فتح می‌کند.|قدرت امانت است، نه دارایی.|هر چه بالاتر می‌روی، آهسته‌تر داوری کن.|امروز شایسته بودی؛ شایسته بمان.|شکست دیروز بود که پیروزی امروز را ساخت.|بزرگ‌ترین غنیمت، تجربه است.|پادشاهِ سپاسگزار، تنها نمی‌ماند.|خوش‌رفتاری، تاجی است که کسی نمی‌رباید.|پیروزی زودگذر است؛ منش ماندگار.|به خودت ببال، بی آنکه دیگری را کوچک کنی.|آفرین! حالا با همان دقت ادامه بده.","شکست پایان راه نیست، آغاز شناخت است.|درختی که خم می‌شود، دیرتر می‌شکند.|هر استادی روزی بارها باخته است.|خشم را کنار بگذار و حرکت اشتباه را پیدا کن.|باختن شرم ندارد؛ نیاموختن حیف است.|امروز تاجت افتاد؛ اراده‌ات را نگه دار.|صبر، سلاح کسی است که دوباره برمی‌خیزد.|دشمن قوی، بهترین آموزگار است.|پیش از حمله، از شاهت مراقبت کن.|عجله، مهره‌ها را به باد می‌دهد.|از خودت ناامید نشو؛ مهارت آرام ساخته می‌شود.|قلعه‌ی ویران را می‌توان محکم‌تر ساخت.|هر باخت یک چراغ در راه تو روشن می‌کند.|نفسی تازه کن؛ ذهن آرام بهتر می‌بیند.|بپذیر، بیاموز و برگرد.|آنکه اشتباهش را می‌بیند، نیمی از راه را رفته است.|شب هر قدر بلند باشد، صبح می‌رسد.|مغلوبِ امروز می‌تواند فاتح فردا باشد.|نقشه عوض کن، هدف را نه.|به تهدید حریف پیش از نقشه‌ی خود نگاه کن.|زمین خوردن بخشی از راه رفتن است.|با خودِ دیروزت رقابت کن.|یک اشتباه، ارزش تو را تعیین نمی‌کند.|کوه را با قدم‌های کوچک فتح می‌کنند.|گاهی عقب‌نشینی، مقدمه‌ی پیشروی است.|مهره‌ی بی‌پشتیبان، دعوت‌نامه‌ای برای حریف است.|تمرینِ کمِ همیشگی از شتاب زیاد بهتر است.|شکستِ شرافتمندانه، احترام می‌آورد.|به برنده تبریک بگو؛ این هم قدرت است.|دانه در تاریکی ریشه می‌دواند.|پیش از هر حرکت، یک بار دیگر بپرس: امن است؟|تجربه بهایی دارد و امروز بخشی از آن را پرداختی.|پادشاه بزرگ از شکست کینه نمی‌سازد.|رود با پایداری از دل سنگ راه باز می‌کند.|گلایه را رها کن، چاره را بجو.|دفعه‌ی بعد مرکز صفحه را از یاد نبر.|کسی که دوباره می‌چیند، هنوز نباخته است.|بردباری، زره دل است.|اشتباه تازه بهتر از تکرار اشتباه قدیمی است.|سختی امروز، توان فرداست.|لازم نیست بی‌نقص باشی؛ کافی است بهتر شوی.|آتشِ شتاب را ب
+
+function evaluate(){
+  let s=0;
+  game.board().forEach((row,r)=>row.forEach((p,f)=>{
+    if(!p)return;
+    const c="pnb".includes(p.type)?14-2*Math.floor(Math.abs(f-3.5)+Math.abs(r-3.5)):0;
+    s+=(p.color===game.turn()?1:-1)*(VAL[p.type]+c);
+  }));
+  return s;
+}
+function search(d,a,b){
+  if(game.in_checkmate())return -100000-d;
+  if(game.insufficient_material()||game.in_stalemate())return 0;
+  if(!d)return evaluate();
+  for(const m of game.moves({verbose:true}).sort((x,y)=>!!y.captured-!!x.captured)){
+    game.move(m);const s=-search(d-1,-b,-a);game.undo();
+    if(s>=b)return b;
+    if(s>a)a=s;
+  }
+  return a;
+}
+function botMove(){
+  if(mode>2){stockfish();return}
+  const moves=game.moves({verbose:true}).sort(()=>Math.random()-.5);
+  let pick=moves[0],best=-1e9;
+  if(mode>0)for(const m of moves){
+    game.move(m);const s=-search(mode,-1e9,-best);game.undo();
+    if(s>best){best=s;pick=m}
+  }
+  if(pick)apply(pick);
+}
+function apply(m){
+  if(!m)return;
+  last=game.move(m);if(!last)return;
+  sel=null;animate=true;
+  const ev=[];
+  if(game.in_checkmate()){ev.push("mate");if(mode>4||last.color===human)ev.push("win")}
+  else{if(game.in_check())ev.push("check");if(isFork(last))ev.push("fork")}
+  moveSound(last.captured);
+  if(last.promotion)promoSound(last.promotion);
+  if(ev.length)setTimeout(()=>play(ev),last.promotion?1800:120);
+  if(mode<5&&last.captured&&typeof say==="function")say(last.color!==human);
+  if(game.game_over()){
+    const winner=game.in_checkmate()?(game.turn()==="w"?"b":"w"):null;
+    end(winner);
+  }
+  keep();render();
+  if(!over&&mode<5&&game.turn()!==human)timer=setTimeout(think,300);
+}
+function end(winner){
+  over=winner?(winner==="w"?"سفید برد":"سیاه برد"):"تساوی";
+  if(mode>4)return;
+  const u=me(),s=winner?+(winner===human):.5;
+  const gain=s===1?3:s===.5?1:0;
+  u.rating=Math.round(u.rating+32*(s-1/(1+10**((LEVEL[mode][1]-u.rating)/400))));
+  u.points+=gain;u[s===1?"w":s?"d":"l"]++;
+  over+=` (+${gain} امتیاز)`;save();
+}
+function newGame(){
+  clearTimeout(timer);worker?.terminate();worker=null;sf?.terminate();sf=null;game=new Chess();sel=last=null;over="";
+  human=mode>4||Math.random()<.5?"w":"b";
+  keep();render();
+  if(game.turn()!==human&&mode<5)timer=setTimeout(think,300);
+}
+function tap(sq){
+  if(over||(mode<5&&game.turn()!==human))return;
+  const moves=sel?game.moves({square:sel,verbose:true}).filter(m=>m.to===sq):[];
+  if(moves.length){
+    if(moves[0].promotion){promo(sel,sq);return}
+    apply(moves[0]);return;
+  }
+  sel=game.get(sq)?.color===game.turn()?sq:null;render();
+}
+function promo(from,to){
+  const box=$("#promo");box.innerHTML="";box.className="row choose";
+  for(const p of "qrbn"){const b=add(box,"button");b.innerHTML=piece(p,game.turn());b.onclick=()=>apply({from,to,promotion:p})}
+}
+function add(parent,tag,text){const e=document.createElement(tag);e.textContent=text||"";parent.append(e);return e}
+function render(){
+  me().sounds??=[0];me().sound??=0;
+  const u=me(),v=$("#view");v.innerHTML="";$("#tabs").innerHTML="";
+  for(const [k,t] of [["play","بازی"],["shop","فروشگاه"],["academy","🎓 آموزش"],["top","برترین‌ها"],["me",db.inbox?.length?`پروفایل 📩${db.inbox.length}`:"پروفایل"]]){
+    const b=add($("#tabs"),"button",t);b.className=tab===k?"on":"";b.onclick=()=>{tab=k;render()};
+  }
+  add(v,"p",`${db.me} | ${rank(u.rating)} | ریتینگ ${u.rating} | امتیاز $
