@@ -26,10 +26,26 @@ button{cursor:pointer}button.on{border-color:var(--accent);color:var(--accent);f
 #promo svg{width:44px;height:44px}
 #promo.choose{position:fixed;inset:auto 16px 30% 16px;z-index:5;background:var(--card);border:2px solid var(--accent);border-radius:14px;padding:10px}
 input[type=range]{padding:0;width:100%}
+#board button::after{content:attr(data-co);position:absolute;left:2px;bottom:0;font-size:9px;color:#222;z-index:2}
 table{width:100%;border-collapse:collapse}td{padding:6px;border-bottom:1px solid var(--line)}
+body{background:radial-gradient(circle at 50% 0,color-mix(in srgb,var(--accent) 22%,var(--bg)),var(--bg) 60%);min-height:100vh}
+button{box-shadow:0 2px 0 var(--line)}
+#board{border:7px solid #5a3a22;border-radius:8px;box-shadow:0 10px 24px #0006;overflow:hidden}
+#board button{box-shadow:none}
+.bar{display:flex;justify-content:space-between;align-items:center;margin:8px 0;font-weight:700}
+.clock{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 14px;font-size:1.3rem;direction:ltr}
+.clock.run{background:#3f8f4a;color:#fff}
+#advice,#modal{position:fixed;inset:0;background:#000a;z-index:8;display:flex;align-items:center;justify-content:center;padding:16px}
+.sheet{background:var(--bg);border-radius:18px;padding:14px;width:100%;max-width:360px;max-height:100%;overflow:auto}
+.sheet h4{margin:10px 0 0}.sheet .row>*{flex:1 0 28%}
+.sheet input{width:100%;padding:0}.lvl{text-align:center;font-weight:700}.lvl svg{width:64px;height:64px;display:block;margin:auto}
+#toast{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));max-width:460px;margin:auto;z-index:7;display:flex;gap:10px;align-items:center;background:#1d1626;color:#fff;border:2px solid #e8b83a;border-radius:14px;padding:8px}
+#toast[hidden]{display:none}#toast svg{width:70px;height:70px;flex:none}
+#advice{z-index:9}
 </style>
 </head>
 <body>
+<div id="toast" hidden></div>
 <main>
 <div class="row" id="tabs"></div>
 <div id="view"></div>
@@ -45,7 +61,7 @@ const $=s=>document.querySelector(s);
 let db={players:{},me:"بازیکن"};
 try{db=JSON.parse(localStorage.getItem("chess"))||db}catch(e){}
 const save=()=>{try{localStorage.setItem("chess",JSON.stringify(db))}catch(e){}};
-const me=()=>db.players[db.me]??={sounds:[0],sound:0,points:0,rating:800,w:0,d:0,l:0,boards:[0],sets:[0],board:0,set:0};
+const me=()=>db.players[db.me]??={sounds:[0],sound:0,points:50,rating:800,w:0,d:0,l:0,boards:[0],sets:[0],board:0,set:0};
 const rank=r=>r>=1600?"👑 استاد بزرگ":r>=1400?"💎 استاد":r>=1200?"🥇 طلایی":r>=1000?"🥈 نقره‌ای":r>=800?"🥉 برنزی":"🌱 تازه‌کار";
 let game=new Chess(),mode=1,human="w",sel=null,over="",last=null,tab="play",timer,sf=null,ac;
 const NOTES={check:[1,1.5],mate:[1.5,1.2,.75],win:[1,1.25,1.5,2],fork:[2,1,2]};
@@ -118,7 +134,7 @@ function isFork(m){
   return new Set(hit).size>1;
 }
 function stockfish(){
-  const fail=()=>{sf=null;mode=2;botMove();alert("استاک‌فیش بارگذاری نشد؛ سطح سخت فعال شد.")};
+  const fail=()=>{sf=null;mode=2;botMove();alert("استاک‌فیش بارگذاری نشد؛ سطح شوالیه فعال شد.")};
   try{
     if(!sf){
       sf=new Worker(URL.createObjectURL(new Blob(['importScripts("https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js")'],{type:"text/javascript"})));
@@ -130,7 +146,7 @@ function stockfish(){
     }
     sf.postMessage("setoption name Skill Level value "+(mode===3?8:20));
     sf.postMessage("position fen "+game.fen());
-    sf.postMessage("go movetime "+(mode===3?500:3000));
+    sf.postMessage("go movetime "+(mode===3?500:clock?Math.min(3000,Math.max(100,clock[game.turn()]*30)):3000));
   }catch(e){fail()}
 }
 
@@ -152,7 +168,7 @@ function piece(type,color){
 }
 let worker=null,animate=false;
 const active=()=>!over&&game.history().length>0&&mode<5;
-function keep(){db.cur=over?null:{pgn:game.pgn(),mode,human};save()}
+function keep(){db.cur=over?null:{pgn:game.pgn(),mode,human,lv,tc,clock};save()}
 function think(){
   if(mode===0){botMove();return}
   const fallback=()=>{worker=null;botMove()};
@@ -177,171 +193,26 @@ function ask(go,cancel){
   add(box,"button","تسلیم (باخت ثبت می‌شود)").onclick=()=>{end(human==="w"?"b":"w");go()};
   add(box,"button","ادامه بازی").onclick=cancel||render;
 }
-function evaluate(){
-  let s=0;
-  game.board().forEach((row,r)=>row.forEach((p,f)=>{
-    if(!p)return;
-    const c="pnb".includes(p.type)?14-2*Math.floor(Math.abs(f-3.5)+Math.abs(r-3.5)):0;
-    s+=(p.color===game.turn()?1:-1)*(VAL[p.type]+c);
-  }));
-  return s;
+const TIERS=[["سرباز صفر",200,"p"],["سرباز دوم",300,"p"],["سرباز یکم",400,"p"],["سرجوخه",500,"p"],["گروهبان",600,"p"],["دژبان آهنین (رخ)",800,"r"],["شوالیه تاریکی (اسب)",1200,"n"],["فیل رزم‌آور",1800,"b"],["وزیر جهانگشا",3000,"q"]];
+const MODE=[0,0,0,0,0,1,2,3,4];
+const TIMES=[["🚀 برق‌آسا",[[60,0],[60,1],[120,1]]],["⚡ سریع",[[180,0],[180,2],[300,0]]],["⏱ معمولی",[[600,0],[600,5],[900,10]]]];
+let lv=db.lv??2,tc=db.tc??null,clock=null,tick=Date.now(),toastTimer;
+const tname=t=>t?(t[1]?`${t[0]/60} + ${t[1]}`:`${t[0]/60} دقیقه`):"بدون زمان";
+const fmt=n=>`${Math.floor(Math.max(n,0)/60)}:${String(Math.floor(Math.max(n,0)%60)).padStart(2,"0")}`;
+const TAUNT=["تمام قدرتت همین بود؟ حالا منتظر ضربه واقعی باش.","یک سرباز کمتر، یک قدم نزدیک‌تر به تاجت.","زانو بزن؛ شاید رحم کنم.","این تازه پیش‌درآمد سقوط توست.","سپاهت مثل برگ پاییزی می‌ریزد.","من جنگ‌ها دیده‌ام؛ تو فقط تماشا کن.","غنیمت خوبی بود. بعدی را کی تقدیم می‌کنی؟","قلعه‌ات از شن ساخته شده، جوان.","هر خطای تو، فرمان پیروزی من است.","نقشه‌ات را از ماه‌ها پیش خوانده بودم.","شمشیر من هنوز گرم هم نشده.","یارانت تنهایت می‌گذارند، یکی‌یکی.","تاریخ نام فاتحان را می‌نویسد، نه نام تو را.","عقب بنشین و آبرویت را حفظ کن.","تخت من استوار است؛ تخت تو می‌لرزد.","این ضربه را به خاطر بسپار."];
+const ANGRY=["تو داری صبر مرا به چالش می‌کشی!","چطور جرئت کردی به سپاه من دست بزنی؟","خون‌بهای این سرباز را خواهی داد!","گستاخ! این آخرین خنده‌ات بود.","آتش خشم مرا روشن کردی.","فکر کردی با این ضربه می‌لرزم؟","نگهبانان! این بی‌ادب را محاصره کنید!","یک پیروزی کوچک، مغرورت نکند.","تاوان این جسارت سنگین است!","دیگر خبری از مدارا نیست.","یارم را گرفتی؛ تاجت را می‌گیرم.","به تخت من سوگند، پشیمانت می‌کنم!","بخت با تو بود، نه مهارت!","حالا روی واقعی مرا می‌بینی.","سکوت! از این لحظه جنگ تمام‌عیار است.","هر قدمت را زیر نظر دارم، دشمن."];
+function king(angry){
+  return `<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="49" fill="${angry?"#7d1f1f":"#3b2a63"}"/>
+<circle cx="47" cy="55" r="23" fill="#f1c7a0"/><path d="M24 58Q30 96 47 94Q66 96 70 58Q60 74 47 68Q34 74 24 58Z" fill="#ddd"/>
+<path d="M23 38L20 12L35 24L47 8L59 24L74 12L71 38Z" fill="#f5c542" stroke="#8a6200" stroke-width="2"/><circle cx="47" cy="29" r="4" fill="#d22"/>
+<g stroke="#4a2a10" stroke-width="3.5" fill="none" stroke-linecap="round"><path d="${angry?"M33 43L44 50M61 43L50 50":"M33 46Q38 43 44 46M50 46Q56 43 61 46"}"/><path d="${angry?"M39 72Q47 65 55 72":"M39 68Q49 74 56 65"}"/></g>
+<circle cx="39" cy="53" r="2.5"/><circle cx="55" cy="53" r="2.5"/>
+${angry?"":'<path d="M82 14L87 24V68H77V24Z" fill="#dfe6ee" stroke="#555"/><path d="M71 68H93V74H71ZM79 74H85V88H79Z" fill="#e8b83a"/>'}</svg>`;
 }
-function search(d,a,b){
-  if(game.in_checkmate())return -100000-d;
-  if(game.insufficient_material()||game.in_stalemate())return 0;
-  if(!d)return evaluate();
-  for(const m of game.moves({verbose:true}).sort((x,y)=>!!y.captured-!!x.captured)){
-    game.move(m);const s=-search(d-1,-b,-a);game.undo();
-    if(s>=b)return b;
-    if(s>a)a=s;
-  }
-  return a;
+function say(botHit){
+  const list=botHit?TAUNT:ANGRY,t=$("#toast");
+  t.innerHTML=king(!botHit);add(t,"div",list[Math.floor(Math.random()*list.length)]);
+  t.hidden=false;t.onclick=()=>t.hidden=true;
+  clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,4500);
 }
-function botMove(){
-  if(mode>2){stockfish();return}
-  const moves=game.moves({verbose:true}).sort(()=>Math.random()-.5);
-  let pick=moves[0],best=-1e9;
-  if(mode>0)for(const m of moves){
-    game.move(m);const s=-search(mode,-1e9,-best);game.undo();
-    if(s>best){best=s;pick=m}
-  }
-  apply(pick);
-}
-function apply(m){
-  last=game.move(m);sel=null;animate=true;
-  const ev=[];
-  if(game.in_checkmate()){ev.push("mate");if(mode>4||last.color===human)ev.push("win")}
-  else{if(game.in_check())ev.push("check");if(isFork(last))ev.push("fork")}
-  moveSound(last.captured);
-  if(last.promotion)promoSound(last.promotion);
-  if(ev.length)setTimeout(()=>play(ev),last.promotion?1800:120);
-  if(game.game_over()){
-    const winner=game.in_checkmate()?(game.turn()==="w"?"b":"w"):null;
-    end(winner);
-  }
-  keep();render();
-  if(!over&&mode<5&&game.turn()!==human)timer=setTimeout(think,300);
-}
-function end(winner){
-  over=winner?(winner==="w"?"سفید برد":"سیاه برد"):"تساوی";
-  if(mode>4)return;
-  const u=me(),s=winner?+(winner===human):.5;
-  const gain=s===1?3:s===.5?1:0;
-  u.rating=Math.round(u.rating+32*(s-1/(1+10**((LEVEL[mode][1]-u.rating)/400))));
-  u.points+=gain;u[s===1?"w":s?"d":"l"]++;
-  over+=` (+${gain} امتیاز)`;save();
-}
-function newGame(){
-  clearTimeout(timer);worker?.terminate();worker=null;sf?.terminate();sf=null;game=new Chess();sel=last=null;over="";
-  human=mode>4||Math.random()<.5?"w":"b";
-  keep();
-  render();
-  if(game.turn()!==human&&mode<5)timer=setTimeout(think,300);
-}
-function tap(sq){
-  if(over||(mode<5&&game.turn()!==human))return;
-  const moves=sel?game.moves({square:sel,verbose:true}).filter(m=>m.to===sq):[];
-  if(moves.length){
-    if(moves[0].promotion){promo(sel,sq);return}
-    apply(moves[0]);return;
-  }
-  sel=game.get(sq)?.color===game.turn()?sq:null;render();
-}
-function promo(from,to){
-  const box=$("#promo");box.innerHTML="";box.className="row choose";
-  for(const p of "qrbn"){const b=add(box,"button");b.innerHTML=piece(p,game.turn());b.onclick=()=>apply({from,to,promotion:p})}
-}
-function add(parent,tag,text){const e=document.createElement(tag);e.textContent=text||"";parent.append(e);return e}
-
-function render(){
-  me().sounds??=[0];me().sound??=0;
-  const u=me(),v=$("#view");v.innerHTML="";$("#tabs").innerHTML="";
-  for(const [k,t] of [["play","بازی"],["shop","فروشگاه"],["top","برترین‌ها"],["me",db.inbox?.length?`پروفایل 📩${db.inbox.length}`:"پروفایل"]]){
-    const b=add($("#tabs"),"button",t);b.className=tab===k?"on":"";b.onclick=()=>{tab=k;render()};
-  }
-  add(v,"p",`${db.me} | ${rank(u.rating)} | ریتینگ ${u.rating} | امتیاز ${u.points}`);
-  if(tab==="play")playView(v,u);else if(tab==="shop"){shopView(v,u);extraShop(v,u)}else if(tab==="top")topView(v);else profileView(v,u);
-}
-function playView(v,u){
-  const row=add(v,"div");row.className="row";
-  const s=add(row,"select");
-  [...LEVEL.map(l=>"ربات "+l[0]),"دو نفره"].forEach((t,i)=>s.add(new Option(t,i,false,mode===i)));
-  s.onchange=()=>{const n=+s.value;ask(()=>{mode=n;newGame()})};
-  add(row,"button","بازی جدید").onclick=()=>ask(newGame);
-  const board=add(v,"div");board.id="board";
-  const [,,light,dark]=BOARDS[u.board];
-  const targets=sel?game.moves({square:sel,verbose:true}).map(m=>m.to):[];
-  for(let i=0;i<64;i++){
-    const n=human==="w"?i:63-i,f=n%8,r=Math.floor(n/8),sq="abcdefgh"[f]+(8-r),p=game.get(sq);
-    const c=add(board,"button");if(p)c.innerHTML=piece(p.type,p.color);
-    c.setAttribute("aria-label",sq);
-    c.style.backgroundColor=(f+r)%2?dark:light;
-    if(sq===sel)c.className="sel";else if(last&&(sq===last.from||sq===last.to))c.className="last";
-    if(targets.includes(sq))c.classList.add("move");
-    if(p&&p.type==="k"&&p.color===game.turn()&&game.in_check())c.classList.add("check");
-    c.onclick=()=>tap(sq);
-  }
-  if(animate&&last){
-    const to=board.querySelector(`[aria-label="${last.to}"]`),from=board.querySelector(`[aria-label="${last.from}"]`);
-    const a=from.getBoundingClientRect(),z=to.getBoundingClientRect();
-    to.firstElementChild?.animate([{transform:`translate(${a.left-z.left}px,${a.top-z.top}px)`},{transform:"none"}],{duration:220,easing:"ease-out"});
-    animate=false;
-  }
-  const pr=add(v,"div");pr.id="promo";pr.className="row";
-  add(v,"p",over||(game.turn()==="w"?"نوبت سفید":"نوبت سیاه")+(mode<5?` | تو ${human==="w"?"سفیدی":"سیاهی"}`:" | بازی دونفره امتیاز ندارد"));
-}
-function shopView(v,u){
-  for(const [items,owned,cur,title] of [[BOARDS,"boards","board","صفحه‌ها"],[SETS,"sets","set","مهره‌ها"]]){
-    add(v,"h3",title);const row=add(v,"div");row.className="row";
-    items.forEach((it,i)=>{
-      const have=u[owned].includes(i);
-      const b=add(row,"button",`${it[0]} ${u[cur]===i?"✅":have?"":"("+it[1]+")"}`);
-      b.style.borderBottom=`8px solid ${it[3]}`;b.style.flexBasis="30%";
-      b.disabled=!have&&u.points<it[1];b.style.opacity=b.disabled?.5:1;
-      b.onclick=()=>{if(!have){u.points-=it[1];u[owned].push(i)}u[cur]=i;save();render()};
-    });
-  }
-}
-function extraShop(v,u){
-  add(v,"h3","صداها (با زدن، پخش می‌شود)");
-  const row=add(v,"div");row.className="row";
-  SOUNDS.forEach((it,i)=>{
-    const have=u.sounds.includes(i);
-    const b=add(row,"button",`${it[0]} ${u.sound===i?"✅":have?"":"("+it[1]+")"}`);
-    b.disabled=!have&&u.points<it[1];b.style.opacity=b.disabled?.5:1;
-    b.onclick=()=>{if(!have){u.points-=it[1];u.sounds.push(i)}u.sound=i;save();play(["check","fork","win"],i);render()};
-  });
-  add(v,"h3","خرید امتیاز با استارز");
-  const t=add(v,"table");
-  for(let n=1;n<=10;n++){const tr=add(t,"tr");add(tr,"td",`${n*100} امتیاز`);add(tr,"td",`${9*n+1} ⭐`);add(add(tr,"td"),"button","به‌زودی").disabled=true}
-}
-async function register(email,id,pass){
-  if(!/^\S+@\S+\.\S+$/.test(email)||!/^\w{3,20}$/.test(id)||pass.length<6)
-    return "ایمیل درست، آیدی ۳ تا ۲۰ حرف انگلیسی و رمز حداقل ۶ حرف وارد کن.";
-  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(id+":"+pass));
-  db.account={email,id,hash:[...new Uint8Array(bytes)].join(".")};
-  db.players[id]=me();if(db.me!==id)delete db.players[db.me];
-  db.me=id;welcome();tab="me";render();
-}
-function topView(v){
-  if(!db.account){
-    add(v,"h3","برای دیدن برترین‌ها حساب بساز");
-    const [e,i,p]=[["email","ایمیل"],["text","آیدی (انگلیسی)"],["password","رمز"]].map(([type,ph])=>{
-      const row=add(v,"div");row.className="row";const x=add(row,"input");x.type=type;x.placeholder=ph;x.dir="ltr";return x});
-    const row=add(v,"div");row.className="row";const b=add(row,"button","ساخت حساب"),msg=add(v,"p");
-    b.onclick=async()=>{msg.textContent=await register(e.value.trim(),i.value.trim(),p.value)||""};
-    return;
-  }
-  const t=add(v,"table");
-  Object.entries(db.players).sort((a,b)=>b[1].rating-a[1].rating).forEach(([n,p],i)=>{
-    const tr=add(t,"tr");[i+1,n,p.rating,rank(p.rating),`${p.w} برد`].forEach(x=>add(tr,"td",x));
-  });
-}
-if(db.account&&!db.inbox)welcome();
-if(db.cur&&game.load_pgn(db.cur.pgn)){
-  ({mode,human}=db.cur);last=game.history({verbose:true}).pop()||null;render();
-  if(mode<5&&game.turn()!==human)timer=setTimeout(think,300);
-}else newGame();
-</script>
-</body>
-</html>
+const ADVICE=["برد واقعی را پادشاهانی کردند که به نیکی یاد شدند.|پیروزی با فروتنی، دو بار پیروزی است.|به حریف شکست‌خورده احترام بگذار؛ او به تو فرصت درخشیدن داد.|تاج امروز، ضمانت فردا نیست.|قدرت بی‌انصاف دوام ندارد.|بزرگی پادشاه به بخشش اوست.|برنده‌ی خردمند از برد خود هم درس می‌گیرد.|غرور، اولین رخنه در دیوار قلعه است.|پیروزی‌ات را جشن بگیر، ولی تمرینت را رها نکن.|دست حریف را بفشار؛ جنگ تمام شده است.|شاهِ دانا بعد از فتح، به فکر مردمش است.|امروز بردی؛ فردا از خودت بهتر باش.|هر پیروزی، مسئولیت تازه‌ای می‌آورد.|نام نیک از هر غنیمتی ماندگارتر است.|آن که خشمش را مهار کند، فاتح‌تر است.|قوی‌ترین فاتح کسی است که دل‌ها را به دست آورد.|موفقیت را آرام بپذیر تا شکست را هم آرام بپذیری.|صبرت نتیجه داد؛ آن را فراموش نکن.|بردی که با شرافت باشد، شیرین‌تر است.|هیچ‌کس تنها پیروز نمی‌شود؛ قدر یارانت را بدان.|امروز را جشن بگیر و فردا را بساز.|بلندی مقام را با بلندی اخلاق نگه دار.|فاتح خوب، آموزگار خوبی هم هست.|اشتباه‌های این برد را هم مرور کن.|پیروزی مقصد نیست، ایستگاهی در راه است.|شمشیر خشم را در غلاف نگه دار و مهربان باش.|کسی که فروتن بماند، دیرتر سقوط می‌کند.|از قله که نگاه می‌کنی، راه آمده را از یاد نبر.|دانایی از زور کارسازتر است؛ امروز نشانش دادی.|تخت پادشاهی بر پایه‌ی عدالت استوار می‌ماند.|برد را با لبخند نگه دار، نه با فخر.|حریف قوی‌تر پیدا کن تا رشد کنی.|کامیابی، پاداش حوصله است.|مردم فتح را فراموش می‌کنند، رفتار را نه.|پیروز باش، اما دشمن‌تراش نباش.|یک برد خوب از تمرین‌های بی‌صدا ساخته می‌شود.|به ضعیف‌تر از خودت راه را نشان بده.|آرامشت امروز بهترین سپاهت بود.|شادی‌ات را با دیگران تقسیم کن.|فاتحی که گوش می‌دهد، دوباره فتح می‌کند.|قدرت امانت است، نه دارایی.|هر چه بالاتر می‌روی، آهسته‌تر داوری کن.|امروز شایسته بودی؛ شایسته بمان.|شکست دیروز بود که پیروزی امروز را ساخت.|بزرگ‌ترین غنیمت، تجربه است.|پادشاهِ سپاسگزار، تنها نمی‌ماند.|خوش‌رفتاری، تاجی است که کسی نمی‌رباید.|پیروزی زودگذر است؛ منش ماندگار.|به خودت ببال، بی آنکه دیگری را کوچک کنی.|آفرین! حالا با همان دقت ادامه بده.","شکست پایان راه نیست، آغاز شناخت است.|درختی که خم می‌شود، دیرتر می‌شکند.|هر استادی روزی بارها باخته است.|خشم را کنار بگذار و حرکت اشتباه را پیدا کن.|باختن شرم ندارد؛ نیاموختن حیف است.|امروز تاجت افتاد؛ اراده‌ات را نگه دار.|صبر، سلاح کسی است که دوباره برمی‌خیزد.|دشمن قوی، بهترین آموزگار است.|پیش از حمله، از شاهت مراقبت کن.|عجله، مهره‌ها را به باد می‌دهد.|از خودت ناامید نشو؛ مهارت آرام ساخته می‌شود.|قلعه‌ی ویران را می‌توان محکم‌تر ساخت.|هر باخت یک چراغ در راه تو روشن می‌کند.|نفسی تازه کن؛ ذهن آرام بهتر می‌بیند.|بپذیر، بیاموز و برگرد.|آنکه اشتباهش را می‌بیند، نیمی از راه را رفته است.|شب هر قدر بلند باشد، صبح می‌رسد.|مغلوبِ امروز می‌تواند فاتح فردا باشد.|نقشه عوض کن، هدف را نه.|به تهدید حریف پیش از نقشه‌ی خود نگاه کن.|زمین خوردن بخشی از راه رفتن است.|با خودِ دیروزت رقابت کن.|یک اشتباه، ارزش تو را تعیین نمی‌کند.|کوه را با قدم‌های کوچک فتح می‌کنند.|گاهی عقب‌نشینی، مقدمه‌ی پیشروی است.|مهره‌ی بی‌پشتیبان، دعوت‌نامه‌ای برای حریف است.|تمرینِ کمِ همیشگی از شتاب زیاد بهتر است.|شکستِ شرافتمندانه، احترام می‌آورد.|به برنده تبریک بگو؛ این هم قدرت است.|دانه در تاریکی ریشه می‌دواند.|پیش از هر حرکت، یک بار دیگر بپرس: امن است؟|تجربه بهایی دارد و امروز بخشی از آن را پرداختی.|پادشاه بزرگ از شکست کینه نمی‌سازد.|رود با پایداری از دل سنگ راه باز می‌کند.|گلایه را رها کن، چاره را بجو.|دفعه‌ی بعد مرکز صفحه را از یاد نبر.|کسی که دوباره می‌چیند، هنوز نباخته است.|بردباری، زره دل است.|اشتباه تازه بهتر از تکرار اشتباه قدیمی است.|سختی امروز، توان فرداست.|لازم نیست بی‌نقص باشی؛ کافی است بهتر شوی.|آتشِ شتاب را ب
