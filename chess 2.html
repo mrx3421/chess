@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>شطرنج دوبعدی</title>
+<meta name="claude:search" content="بازی شطرنج دوبعدی فارسی با پنج سطح ربات یا بازی دونفره روی یک دستگاه. ریتینگ، رنک، جدول برترین‌ها و فروشگاه صفحه و مهره دارد.">
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f3f5f8;--fg:#1c2430;--card:#fff;--line:#cfd6e0;--accent:#2f5fd0;color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#171c24;--fg:#e8ecf3;--card:#222a35;--line:#3a4556;--accent:#7fa6ff;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#171c24;--fg:#e8ecf3;--card:#222a35;--line:#3a4556;--accent:#7fa6ff;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:Vazirmatn,Tahoma,sans-serif}
+main{max-width:480px;margin:auto;padding:12px}
+button,input,select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.on{border-color:var(--accent);color:var(--accent);font-weight:700}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.row>*{flex:1}
+#board{direction:ltr;display:grid;grid-template-columns:repeat(8,1fr);container-type:inline-size;border:4px solid var(--line)}
+#board button{aspect-ratio:1;border:0;border-radius:0;padding:0;font-size:9.5cqw;line-height:1;min-width:0}
+#board .sel,#board .last{box-shadow:inset 0 0 0 99px #f5e04288}
+#board .move{background-image:radial-gradient(#0006 18%,transparent 20%)}
+#board .check{box-shadow:inset 0 0 0 4px #e5484d}
+#board button{position:relative}
+#board svg{position:absolute;left:4%;top:4%;width:92%;height:92%;pointer-events:none;z-index:1;filter:drop-shadow(0 2px 1px #0007)}
+#promo svg{width:44px;height:44px}
+table{width:100%;border-collapse:collapse}td{padding:6px;border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body>
+<main>
+<div class="row" id="tabs"></div>
+<div id="view"></div>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<script>
+const BOARDS=[["چوبی",0,"#f0d9b5","#b58863"],["اقیانوس",20,"#dee3e6","#6f93ad"],["یخی",25,"#eef8ff","#8fc1e3"],["گل‌رز",30,"#fde4ec","#d6819c"],["بنفش",35,"#e9e1f5","#8a6cb5"],["شنی",40,"#fbefcf","#cfa55b"],["مرمر",50,"#e8e8e8","#8b8f94"],["آتشین",60,"#ffe0c2","#c4512d"],["شب",75,"#8a94a8","#444c5e"]];
+const SETS=[["کلاسیک",0,"#fff","#333","#111"],["عاج",20,"#fff3d6","#5a3420","#2b1708"],["سرخ و آبی",30,"#ff6b6b","#2f5fd0","#101030"],["طلا و نقره",40,"#ffd23f","#aeb7c2","#4a3600"],["جنگل",45,"#c7f0a8","#1f6b45","#0b2a1a"],["نئون",60,"#39f6ff","#ff3fd0","#12002b"],["یاقوت",70,"#ffd0dc","#9b1035","#3d0010"],["سلطنتی",90,"#ffe680","#4b2491","#1a0840"]];
+const GLYPH={p:"♟",n:"♞",b:"♝",r:"♜",q:"♛",k:"♚"},VAL={p:100,n:320,b:330,r:500,q:900,k:0};
+const LEVEL=[["آسان",400],["متوسط",800],["سخت",1200],["حرفه‌ای",1800],["استاک‌فیش حداکثر",3000]];
+const SOUNDS=[["کلاسیک",0,"sine",440],["چوبی",20,"triangle",220],["رترو",30,"square",330],["فضایی",45,"sawtooth",520],["زنگ",60,"sine",880]];
+const $=s=>document.querySelector(s);
+let db={players:{},me:"بازیکن"};
+try{db=JSON.parse(localStorage.getItem("chess"))||db}catch(e){}
+const save=()=>{try{localStorage.setItem("chess",JSON.stringify(db))}catch(e){}};
+const me=()=>db.players[db.me]??={sounds:[0],sound:0,points:0,rating:800,w:0,d:0,l:0,boards:[0],sets:[0],board:0,set:0};
+const rank=r=>r>=1600?"👑 استاد بزرگ":r>=1400?"💎 استاد":r>=1200?"🥇 طلایی":r>=1000?"🥈 نقره‌ای":r>=800?"🥉 برنزی":"🌱 تازه‌کار";
+let game=new Chess(),mode=1,human="w",sel=null,over="",last=null,tab="play",timer,sf=null,ac;
+const NOTES={check:[1,1.5],mate:[1.5,1.2,.75],win:[1,1.25,1.5,2],fork:[2,1,2]};
+function play(events,set=me().sound){
+  try{
+    ac??=new AudioContext();ac.resume();
+    const [,,type,base]=SOUNDS[set];
+    events.flatMap(e=>NOTES[e]).forEach((x,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.14;
+      o.type=type;o.frequency.value=base*x;g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+.13);
+      o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.14);
+    });
+  }catch(e){}
+}
+function isFork(m){
+  const f=game.fen().split(" ");f[1]=m.color;f[3]="-";
+  const hit=new Chess(f.join(" ")).moves({square:m.to,verbose:true})
+    .filter(x=>x.captured&&(x.captured==="k"||VAL[x.captured]>VAL[x.piece])).map(x=>x.to);
+  return new Set(hit).size>1;
+}
+function stockfish(){
+  const fail=()=>{sf=null;mode=2;botMove();alert("استاک‌فیش بارگذاری نشد؛ سطح سخت فعال شد.")};
+  try{
+    if(!sf){
+      sf=new Worker(URL.createObjectURL(new Blob(['importScripts("https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js")'],{type:"text/javascript"})));
+      sf.onerror=fail;
+      sf.onmessage=e=>{
+        const m=String(e.data).match(/^bestmove (\w\d)(\w\d)(\w)?/);
+        if(m&&!over&&game.turn()!==human)apply({from:m[1],to:m[2],promotion:m[3]});
+      };
+    }
+    sf.postMessage("setoption name Skill Level value "+(mode===3?8:20));
+    sf.postMessage("position fen "+game.fen());
+    sf.postMessage("go movetime "+(mode===3?500:3000));
+  }catch(e){fail()}
+}
+
+const SHAPES={
+p:'<path d="M31 80C34 70 43 64 43 50H36Q35 45 41 43C33 35 36 18 50 18S67 35 59 43Q65 45 64 50H57C57 64 66 70 69 80Z"/>',
+r:'<path d="M30 80L34 70 37 43 29 37V17H39V25H45V17H55V25H61V17H71V37L63 43 66 70 70 80Z"/>',
+n:'<path d="M28 80C29 62 42 58 48 47C40 50 33 49 29 57L17 48C20 38 29 31 34 23L36 9L47 17C68 17 79 36 75 58L72 80Z"/><circle class="d" cx="41" cy="30" r="3.5"/><path class="l" d="M55 24Q70 36 66 62"/>',
+b:'<path d="M31 80C38 73 41 67 41 60C29 48 33 33 50 18C67 33 71 48 59 60C59 67 62 73 69 80Z"/><circle cx="50" cy="12" r="6"/><path class="l" d="M58 33L45 48M39 62H61"/>',
+q:'<path d="M30 80L16 30L34 52L39 19L50 49L61 19L66 52L84 30L70 80Z"/><circle cx="15" cy="26" r="6"/><circle cx="39" cy="15" r="6"/><circle cx="61" cy="15" r="6"/><circle cx="85" cy="26" r="6"/><path class="l" d="M31 68Q50 61 69 68"/>',
+k:'<path d="M45 6H55V14H64V23H55V36H45V23H36V14H45Z"/><path d="M30 80L19 49C18 34 39 30 50 43C61 30 82 34 81 49L70 80Z"/><path class="l" d="M31 68Q50 60 69 68"/>'};
+function piece(type,color){
+  const [,,white,black,line]=SETS[me().set],c=color==="w"?white:black,id="g"+color;
+  const inner=color==="w"?line:"#ffffffaa";
+  return `<svg viewBox="0 0 100 100"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" style="stop-color:color-mix(in srgb,${c} 55%,#fff)"/><stop offset=".5" style="stop-color:${c}"/><stop offset="1" style="stop-color:color-mix(in srgb,${c} 70%,#000)"/></linearGradient></defs>
+<g fill="url(#${id})" stroke="${line}" stroke-width="3.5" stroke-linejoin="round">${SHAPES[type].replace(/class="l"/g,`style="fill:none;stroke:${inner};stroke-width:3.5"`).replace('class="d"',`style="fill:${inner};stroke:none"`)}
+<rect x="23" y="79" width="54" height="9" rx="4"/><rect x="17" y="87" width="66" height="9" rx="4"/></g>
+<path d="M27 83H73" stroke="#e8b83a" stroke-width="2.5"/></svg>`;
+}
+let worker=null,animate=false;
+const active=()=>!over&&game.history().length>0&&mode<5;
+function keep(){db.cur=over?null:{pgn:game.pgn(),mode,human};save()}
+function think(){
+  if(mode===0){botMove();return}
+  const fallback=()=>{worker=null;botMove()};
+  try{
+    const code=`importScripts("https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js");
+const VAL=${JSON.stringify(VAL)};let game;
+${evaluate}
+${search}
+onmessage=e=>{game=new Chess(e.data.fen);let best=-1e9,pick;
+for(const m of game.moves({verbose:true}).sort(()=>Math.random()-.5)){game.move(m);const s=-search(e.data.depth,-1e9,-best);game.undo();if(s>best){best=s;pick=m}}
+postMessage({from:pick.from,to:pick.to,promotion:pick.promotion})}`;
+    worker?.terminate();
+    worker=new Worker(URL.createObjectURL(new Blob([code],{type:"text/javascript"})));
+    worker.onerror=e=>{e.preventDefault();fallback()};
+    worker.onmessage=e=>{if(!over&&game.turn()!==human)apply(e.data)};
+    worker.postMessage({fen:game.fen(),depth:mode});
+  }catch(e){fallback()}
+}
+function ask(go,cancel){
+  if(!active()){go();return}
+  const box=$("#promo");box.innerHTML="";
+  add(box,"button","تسلیم (باخت ثبت می‌شود)").onclick=()=>{end(human==="w"?"b":"w");go()};
+  add(box,"button","ادامه بازی").onclick=cancel||render;
+}
+function evaluate(){
+  let s=0;
+  game.board().forEach((row,r)=>row.forEach((p,f)=>{
+    if(!p)return;
+    const c="pnb".includes(p.type)?14-2*Math.floor(Math.abs(f-3.5)+Math.abs(r-3.5)):0;
+    s+=(p.color===game.turn()?1:-1)*(VAL[p.type]+c);
+  }));
+  return s;
+}
+function search(d,a,b){
+  if(game.in_checkmate())return -100000-d;
+  if(game.insufficient_material()||game.in_stalemate())return 0;
+  if(!d)return evaluate();
+  for(const m of game.moves({verbose:true}).sort((x,y)=>!!y.captured-!!x.captured)){
+    game.move(m);const s=-search(d-1,-b,-a);game.undo();
+    if(s>=b)return b;
+    if(s>a)a=s;
+  }
+  return a;
+}
+function botMove(){
+  if(mode>2){stockfish();return}
+  const moves=game.moves({verbose:true}).sort(()=>Math.random()-.5);
+  let pick=moves[0],best=-1e9;
+  if(mode>0)for(const m of moves){
+    game.move(m);const s=-search(mode,-1e9,-best);game.undo();
+    if(s>best){best=s;pick=m}
+  }
+  apply(pick);
+}
+function apply(m){
+  last=game.move(m);sel=null;animate=true;
+  const ev=[];
+  if(game.in_checkmate()){ev.push("mate");if(mode>4||last.color===human)ev.push("win")}
+  else{if(game.in_check())ev.push("check");if(isFork(last))ev.push("fork")}
+  if(ev.length)play(ev);
+  if(game.game_over()){
+    const winner=game.in_checkmate()?(game.turn()==="w"?"b":"w"):null;
+    end(winner);
+  }
+  keep();render();
+  if(!over&&mode<5&&game.turn()!==human)timer=setTimeout(think,300);
+}
+function end(winner){
+  over=winner?(winner==="w"?"سفید برد":"سیاه برد"):"تساوی";
+  if(mode>4)return;
+  const u=me(),s=winner?+(winner===human):.5;
+  const gain=s===1?3:s===.5?1:0;
+  u.rating=Math.round(u.rating+32*(s-1/(1+10**((LEVEL[mode][1]-u.rating)/400))));
+  u.points+=gain;u[s===1?"w":s?"d":"l"]++;
+  over+=` (+${gain} امتیاز)`;save();
+}
+function newGame(){
+  clearTimeout(timer);worker?.terminate();worker=null;sf?.terminate();sf=null;game=new Chess();sel=last=null;over="";
+  human=mode>4||Math.random()<.5?"w":"b";
+  keep();
+  render();
+  if(game.turn()!==human&&mode<5)timer=setTimeout(think,300);
+}
+function tap(sq){
+  if(over||(mode<5&&game.turn()!==human))return;
+  const moves=sel?game.moves({square:sel,verbose:true}).filter(m=>m.to===sq):[];
+  if(moves.length){
+    if(moves[0].promotion){promo(sel,sq);return}
+    apply(moves[0]);return;
+  }
+  sel=game.get(sq)?.color===game.turn()?sq:null;render();
+}
+function promo(from,to){
+  const box=$("#promo");box.innerHTML="";
+  for(const p of "qrbn"){const b=add(box,"button");b.innerHTML=piece(p,game.turn());b.onclick=()=>apply({from,to,promotion:p})}
+}
+function add(parent,tag,text){const e=document.createElement(tag);e.textContent=text||"";parent.append(e);return e}
+
+function render(){
+  me().sounds??=[0];me().sound??=0;
+  const u=me(),v=$("#view");v.innerHTML="";$("#tabs").innerHTML="";
+  for(const [k,t] of [["play","بازی"],["shop","فروشگاه"],["top","برترین‌ها"]]){
+    const b=add($("#tabs"),"button",t);b.className=tab===k?"on":"";b.onclick=()=>{tab=k;render()};
+  }
+  add(v,"p",`${db.me} | ${rank(u.rating)} | ریتینگ ${u.rating} | امتیاز ${u.points}`);
+  if(tab==="play")playView(v,u);else if(tab==="shop"){shopView(v,u);extraShop(v,u)}else topView(v);
+}
+function playView(v,u){
+  const row=add(v,"div");row.className="row";
+  const s=add(row,"select");
+  [...LEVEL.map(l=>"ربات "+l[0]),"دو نفره"].forEach((t,i)=>s.add(new Option(t,i,false,mode===i)));
+  s.onchange=()=>{const n=+s.value;ask(()=>{mode=n;newGame()})};
+  add(row,"button","بازی جدید").onclick=()=>ask(newGame);
+  const board=add(v,"div");board.id="board";
+  const [,,light,dark]=BOARDS[u.board];
+  const targets=sel?game.moves({square:sel,verbose:true}).map(m=>m.to):[];
+  for(let i=0;i<64;i++){
+    const n=human==="w"?i:63-i,f=n%8,r=Math.floor(n/8),sq="abcdefgh"[f]+(8-r),p=game.get(sq);
+    const c=add(board,"button");if(p)c.innerHTML=piece(p.type,p.color);
+    c.setAttribute("aria-label",sq);
+    c.style.backgroundColor=(f+r)%2?dark:light;
+    if(sq===sel)c.className="sel";else if(last&&(sq===last.from||sq===last.to))c.className="last";
+    if(targets.includes(sq))c.classList.add("move");
+    if(p&&p.type==="k"&&p.color===game.turn()&&game.in_check())c.classList.add("check");
+    c.onclick=()=>tap(sq);
+  }
+  if(animate&&last){
+    const to=board.querySelector(`[aria-label="${last.to}"]`),from=board.querySelector(`[aria-label="${last.from}"]`);
+    const a=from.getBoundingClientRect(),z=to.getBoundingClientRect();
+    to.firstElementChild?.animate([{transform:`translate(${a.left-z.left}px,${a.top-z.top}px)`},{transform:"none"}],{duration:220,easing:"ease-out"});
+    animate=false;
+  }
+  const pr=add(v,"div");pr.id="promo";pr.className="row";
+  add(v,"p",over||(game.turn()==="w"?"نوبت سفید":"نوبت سیاه")+(mode<5?` | تو ${human==="w"?"سفیدی":"سیاهی"}`:" | بازی دونفره امتیاز ندارد"));
+}
+function shopView(v,u){
+  for(const [items,owned,cur,title] of [[BOARDS,"boards","board","صفحه‌ها"],[SETS,"sets","set","مهره‌ها"]]){
+    add(v,"h3",title);const row=add(v,"div");row.className="row";
+    items.forEach((it,i)=>{
+      const have=u[owned].includes(i);
+      const b=add(row,"button",`${it[0]} ${u[cur]===i?"✅":have?"":"("+it[1]+")"}`);
+      b.style.borderBottom=`8px solid ${it[3]}`;b.style.flexBasis="30%";
+      b.disabled=!have&&u.points<it[1];b.style.opacity=b.disabled?.5:1;
+      b.onclick=()=>{if(!have){u.points-=it[1];u[owned].push(i)}u[cur]=i;save();render()};
+    });
+  }
+}
+function extraShop(v,u){
+  add(v,"h3","صداها (با زدن، پخش می‌شود)");
+  const row=add(v,"div");row.className="row";
+  SOUNDS.forEach((it,i)=>{
+    const have=u.sounds.includes(i);
+    const b=add(row,"button",`${it[0]} ${u.sound===i?"✅":have?"":"("+it[1]+")"}`);
+    b.disabled=!have&&u.points<it[1];b.style.opacity=b.disabled?.5:1;
+    b.onclick=()=>{if(!have){u.points-=it[1];u.sounds.push(i)}u.sound=i;save();play(["check","fork","win"],i);render()};
+  });
+  add(v,"h3","خرید امتیاز با استارز");
+  const t=add(v,"table");
+  for(let n=1;n<=10;n++){const tr=add(t,"tr");add(tr,"td",`${n*100} امتیاز`);add(tr,"td",`${9*n+1} ⭐`);add(add(tr,"td"),"button","به‌زودی").disabled=true}
+}
+async function register(email,id,pass){
+  if(!/^\S+@\S+\.\S+$/.test(email)||!/^\w{3,20}$/.test(id)||pass.length<6)
+    return "ایمیل درست، آیدی ۳ تا ۲۰ حرف انگلیسی و رمز حداقل ۶ حرف وارد کن.";
+  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(id+":"+pass));
+  db.account={email,id,hash:[...new Uint8Array(bytes)].join(".")};
+  db.players[id]=me();if(db.me!==id)delete db.players[db.me];
+  db.me=id;save();render();
+}
+function topView(v){
+  if(!db.account){
+    add(v,"h3","برای دیدن برترین‌ها حساب بساز");
+    const [e,i,p]=[["email","ایمیل"],["text","آیدی (انگلیسی)"],["password","رمز"]].map(([type,ph])=>{
+      const row=add(v,"div");row.className="row";const x=add(row,"input");x.type=type;x.placeholder=ph;x.dir="ltr";return x});
+    const row=add(v,"div");row.className="row";const b=add(row,"button","ساخت حساب"),msg=add(v,"p");
+    b.onclick=async()=>{msg.textContent=await register(e.value.trim(),i.value.trim(),p.value)||""};
+    return;
+  }
+  const t=add(v,"table");
+  Object.entries(db.players).sort((a,b)=>b[1].rating-a[1].rating).forEach(([n,p],i)=>{
+    const tr=add(t,"tr");[i+1,n,p.rating,rank(p.rating),`${p.w} برد`].forEach(x=>add(tr,"td",x));
+  });
+}
+if(db.cur&&game.load_pgn(db.cur.pgn)){
+  ({mode,human}=db.cur);last=game.history({verbose:true}).pop()||null;render();
+  if(mode<5&&game.turn()!==human)timer=setTimeout(think,300);
+}else newGame();
+</script>
+</body>
+</html>
